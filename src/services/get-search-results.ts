@@ -28,6 +28,16 @@ const collectSingleHeadingsForGoogle = (
   });
 };
 
+/**
+ * Image result cards in Google's current image grid. Each card is a
+ * `div[data-lpage]` and no longer contains an <h3> (observed in Chrome on
+ * 2026-11-30: 100 cards, 0 <h3> under #rso).
+ */
+const collectGoogleImageCards = (root: Element): HTMLDivElement[] =>
+  Array.from(root.querySelectorAll<HTMLDivElement>('div[data-lpage]')).filter(
+    (card) => card.parentElement?.closest('[data-lpage]') == null
+  );
+
 export type GoogleSearchTabType =
   | 'all'
   | 'image'
@@ -77,6 +87,11 @@ export const getGoogleSearchResults = (
     throw new Error('No search root found in the document.');
   }
 
+  if (tabType === 'image') {
+    const cards = roots.flatMap(collectGoogleImageCards);
+    if (cards.length > 0) return cards;
+    // Older image layout: cards were found by their <h3> titles.
+  }
   return roots.flatMap((root) => collectSingleHeadingsForGoogle(root, tabType));
 };
 

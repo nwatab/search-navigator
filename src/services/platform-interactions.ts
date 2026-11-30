@@ -74,6 +74,27 @@ export const getGoogleImageResultAnchors = (
 };
 
 /**
+ * Open Google's image preview panel for a result card. Google handles the
+ * click on the element inside the thumbnail anchor; clicking the anchor
+ * itself no longer opens the panel (observed in Chrome on 2026-11-30).
+ * Returns false when the card has no thumbnail to click.
+ */
+export const openGoogleImagePreview = (result: HTMLElement): boolean => {
+  const { thumbnail } = getGoogleImageResultAnchors(result);
+  if (!thumbnail) return false;
+  (thumbnail.querySelector<HTMLElement>('[jsaction]') ?? thumbnail).click();
+  return true;
+};
+
+/**
+ * Whether Google's image preview panel is open. Google sets a `#sv=…` hash
+ * while the panel is shown and clears it when the panel closes (Esc, the
+ * close button), observed in Chrome on 2026-11-30.
+ */
+export const isGoogleImagePreviewOpen = (location: Location): boolean =>
+  location.hash.startsWith('#sv');
+
+/**
  * Helper function to simulate YouTube thumbnail hover
  */
 export const simulateYouTubeHover = (

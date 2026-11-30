@@ -3,20 +3,23 @@ import {
   UPDATE_KEYMAPPINGS_MESSAGE,
 } from './constants';
 import { keymapManagerPromise, storageSync } from './dependency-injection';
-import type { PageType } from './services';
+import type { GridDirection, PageType } from './services';
 import {
   createRatePromptToast,
   defaultRatingState,
   detectTheme,
+  findGridNeighbor,
   getGoogleImageResultAnchors,
   getPageType,
   getRatingState,
   getSearchResults,
   highlight,
   incrementOpens,
+  isGoogleImagePreviewOpen,
   isKeyEventFromEditable,
   markDismissed,
   markRated,
+  openGoogleImagePreview,
   RATE_PROMPT_TOAST_ID,
   RATE_URL,
   saveRatingState,
@@ -122,6 +125,60 @@ import './style.scss';
       }
     }
 
+    // Google Images is a masonry grid: move spatially (j/k within a column,
+    // h/l to the neighbouring column) instead of in DOM order. If the preview
+    // panel is open, it follows the selection.
+    const gridDirectionFor = (e: KeyboardEvent): GridDirection | null => {
+      if (
+        keymapManager.isKeyMatch(e, 'move_down') ||
+        keymapManager.isKeyMatch(e, 'arrow_move_down')
+      )
+        return 'down';
+      if (
+        keymapManager.isKeyMatch(e, 'move_up') ||
+        keymapManager.isKeyMatch(e, 'arrow_move_up')
+      )
+        return 'up';
+      if (
+        keymapManager.isKeyMatch(e, 'navigate_previous') ||
+        keymapManager.isKeyMatch(e, 'arrow_navigate_previous')
+      )
+        return 'left';
+      if (
+        keymapManager.isKeyMatch(e, 'navigate_next') ||
+        keymapManager.isKeyMatch(e, 'arrow_navigate_next')
+      )
+        return 'right';
+      return null;
+    };
+
+    const moveInImageGrid = (direction: GridDirection) => {
+      // Re-query: infinite scroll appends cards. Keep pointing at the same card.
+      const selected = results[currentIndex];
+      results = getSearchResults(document, pageType);
+      if (results.length === 0) return;
+      const keptIndex = selected ? results.indexOf(selected as never) : -1;
+      if (keptIndex < 0) {
+        currentIndex = 0;
+        highlight(results, currentIndex, theme, { scrollIntoView: true });
+        return;
+      }
+      currentIndex = keptIndex;
+      const next = findGridNeighbor(
+        results.map((r) => r.getBoundingClientRect()),
+        currentIndex,
+        direction
+      );
+      if (next === null) return;
+      unhighlight(results, currentIndex);
+      currentIndex = next;
+      highlight(results, currentIndex, theme, { scrollIntoView: true });
+      if (isGoogleImagePreviewOpen(window.location)) {
+        openGoogleImagePreview(results[currentIndex]);
+        enlargedIndex = currentIndex;
+      }
+    };
+
     // Add keydown event listener for all Google Search pages
     document.addEventListener(
       'keydown',
@@ -130,6 +187,15 @@ import './style.scss';
         // Overview follow-up, any editable) or composing with an IME.
         if (e.isComposing || isKeyEventFromEditable(e, document)) {
           return;
+        }
+
+        if (pageType === 'image') {
+          const direction = gridDirectionFor(e);
+          if (direction !== null) {
+            e.preventDefault();
+            moveInImageGrid(direction);
+            return;
+          }
         }
 
         if (
@@ -211,12 +277,19 @@ import './style.scss';
           if (pageType === 'image') {
             // First Enter enlarges (opens Google's preview panel); Enter
             // again — or any modifier — opens the source page (issue #72).
-            const { thumbnail, source } =
-              getGoogleImageResultAnchors(currentResult);
+            // Once the panel is closed (Esc, Google's own), Enter enlarges
+            // again.
+            const { source } = getGoogleImageResultAnchors(currentResult);
             const { ctrlKey, metaKey, shiftKey } = e;
             const hasModifier = ctrlKey || metaKey || shiftKey;
-            if (!hasModifier && enlargedIndex !== currentIndex && thumbnail) {
-              thumbnail.click();
+            const previewShowsCurrent =
+              enlargedIndex === currentIndex &&
+              isGoogleImagePreviewOpen(window.location);
+            if (
+              !hasModifier &&
+              !previewShowsCurrent &&
+              openGoogleImagePreview(currentResult)
+            ) {
               enlargedIndex = currentIndex;
               return;
             }
@@ -288,7 +361,6 @@ import './style.scss';
         ) {
           // previous page
           e.preventDefault();
-          // TODO: add support for image search
           if (e.ctrlKey || e.metaKey) {
             return;
           }
