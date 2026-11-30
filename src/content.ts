@@ -130,7 +130,10 @@ import './style.scss';
     // shown with 8-10 search results, which is enough to cover a viewport.
     // More results are streamed very quickly. Those results are not taken at this moment,
     // so when a user scrolls down, `getSearchResults` is called again.
-    await waitForSearchRoot(document, pageType);
+    // A page without a search root (e.g. a Google layout the extension does
+    // not know) still gets the keydown listener, so tab-switch keys work;
+    // it just has no results to navigate.
+    await waitForSearchRoot(document, pageType).catch(() => null);
     let results = getSearchResults(document, pageType);
     if (
       results.length > 0 &&

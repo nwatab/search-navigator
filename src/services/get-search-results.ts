@@ -92,9 +92,8 @@ export const getGoogleSearchResults = (
 ): HTMLDivElement[] => {
   const roots = getSearchRoots(tabType, doc);
 
-  if (roots.length === 0) {
-    throw new Error('No search root found in the document.');
-  }
+  // No search root: nothing to navigate (callers treat [] as "no results").
+  if (roots.length === 0) return [];
 
   if (tabType === 'image') {
     // Infinite scroll appends image cards inside #botstuff too (observed in
