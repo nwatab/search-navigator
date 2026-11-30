@@ -159,6 +159,10 @@ import './style.scss';
       if (results.length === 0) return;
       const keptIndex = selected ? results.indexOf(selected as never) : -1;
       if (keptIndex < 0) {
+        // The selected card was re-rendered or removed: clear its highlight
+        // and start over from the first card.
+        if (selected) unhighlight([selected], 0);
+        enlargedIndex = null;
         currentIndex = 0;
         highlight(results, currentIndex, theme, { scrollIntoView: true });
         return;
@@ -173,8 +177,10 @@ import './style.scss';
       unhighlight(results, currentIndex);
       currentIndex = next;
       highlight(results, currentIndex, theme, { scrollIntoView: true });
-      if (isGoogleImagePreviewOpen(window.location)) {
-        openGoogleImagePreview(results[currentIndex]);
+      if (
+        isGoogleImagePreviewOpen(window.location) &&
+        openGoogleImagePreview(results[currentIndex])
+      ) {
         enlargedIndex = currentIndex;
       }
     };

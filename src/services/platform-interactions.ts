@@ -92,7 +92,7 @@ export const openGoogleImagePreview = (result: HTMLElement): boolean => {
  * close button), observed in Chrome on 2026-11-30.
  */
 export const isGoogleImagePreviewOpen = (location: Location): boolean =>
-  location.hash.startsWith('#sv');
+  location.hash.startsWith('#sv=');
 
 /**
  * Helper function to simulate YouTube thumbnail hover

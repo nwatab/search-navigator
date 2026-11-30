@@ -59,6 +59,14 @@ describe('findGridNeighbor', () => {
     expect(findGridNeighbor(withHidden, 0, 'down')).toBe(3);
   });
 
+  it('falls back to DOM order when the current item has collapsed', () => {
+    const collapsed = grid.map((b, i) => (i === 3 ? box(0, 0, 0, 0) : b));
+    expect(findGridNeighbor(collapsed, 3, 'down')).toBe(4);
+    expect(findGridNeighbor(collapsed, 3, 'right')).toBe(4);
+    expect(findGridNeighbor(collapsed, 3, 'up')).toBe(2);
+    expect(findGridNeighbor(collapsed, 3, 'left')).toBe(2);
+  });
+
   it('returns null for an out-of-range index', () => {
     expect(findGridNeighbor(grid, 99, 'down')).toBeNull();
     expect(findGridNeighbor([], 0, 'down')).toBeNull();

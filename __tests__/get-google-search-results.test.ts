@@ -61,6 +61,25 @@ describe('get Google search results', () => {
     ]);
   });
 
+  it('skips hidden image cards', () => {
+    const card = (n: number, attrs = '') =>
+      `<div data-lpage="https://example.com/${n}" data-docid="d${n}" ${attrs}><a><div jsaction="x"></div></a></div>`;
+    const dom = new JSDOM(
+      `<div id="search"><div id="rso">
+        ${card(1, 'style="display: none"')}
+        ${card(2)}
+        <div aria-hidden="true">${card(3)}</div>
+        ${card(4, 'aria-hidden="true"')}
+        ${card(5)}
+      </div></div>`
+    );
+    const results = getGoogleSearchResults('image', dom.window.document);
+    expect(results.map((r) => r.getAttribute('data-docid'))).toEqual([
+      'd2',
+      'd5',
+    ]);
+  });
+
   it('get news results for query "Schloss Johannisberg"', async () => {
     const htmlPath = path.join(
       __dirname,

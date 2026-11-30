@@ -11,6 +11,18 @@ const getVisibleElements = (el: Element): Element[] =>
     return !isHiddenStyle && !isAriaHidden;
   });
 
+const isHidden = (el: Element): boolean =>
+  /\bdisplay\s*:\s*none\b/.test(el.getAttribute('style') || '') ||
+  el.getAttribute('aria-hidden') === 'true';
+
+/** Whether `el` or an ancestor up to (excluding) `root` is hidden, using the
+ * same rules as getVisibleElements. */
+const isHiddenWithin = (el: Element, root: Element): boolean =>
+  el !== root &&
+  el !== null &&
+  (isHidden(el) ||
+    (el.parentElement !== null && isHiddenWithin(el.parentElement, root)));
+
 const collectSingleHeadingsForGoogle = (
   searchRootEl: Element,
   tabType: 'all' | 'image' | 'videos' | 'shopping' | 'news'
@@ -35,7 +47,9 @@ const collectSingleHeadingsForGoogle = (
  */
 const collectGoogleImageCards = (root: Element): HTMLDivElement[] =>
   Array.from(root.querySelectorAll<HTMLDivElement>('div[data-lpage]')).filter(
-    (card) => card.parentElement?.closest('[data-lpage]') == null
+    (card) =>
+      card.parentElement?.closest('[data-lpage]') == null &&
+      !isHiddenWithin(card, root)
   );
 
 export type GoogleSearchTabType =

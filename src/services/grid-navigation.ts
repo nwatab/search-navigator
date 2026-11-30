@@ -85,6 +85,15 @@ export const findGridNeighbor = (
   const candidates = boxes
     .map((box, index) => ({ box, index }))
     .filter((c) => c.index !== fromIndex && isVisible(c.box));
+  if (!isVisible(from)) {
+    // The current item collapsed (e.g. hidden by a re-render), so it has no
+    // usable position: fall back to the nearest visible item in DOM order.
+    const forward = direction === 'down' || direction === 'right';
+    const ordered = forward
+      ? candidates.filter((c) => c.index > fromIndex)
+      : candidates.filter((c) => c.index < fromIndex).reverse();
+    return ordered[0]?.index ?? null;
+  }
   const found =
     direction === 'up' || direction === 'down'
       ? findVertical(candidates, from, direction)
