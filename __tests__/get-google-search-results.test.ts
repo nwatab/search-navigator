@@ -61,6 +61,22 @@ describe('get Google search results', () => {
     ]);
   });
 
+  it('includes image cards appended by infinite scroll in #botstuff', () => {
+    const card = (n: number) =>
+      `<div data-lpage="https://example.com/${n}" data-docid="d${n}"><a><div jsaction="x"></div></a></div>`;
+    const dom = new JSDOM(
+      `<div id="search"><div id="rso">${card(1)}${card(2)}</div></div>
+       <div id="botstuff"><div><div>${card(3)}${card(4)}</div></div></div>`
+    );
+    const results = getGoogleSearchResults('image', dom.window.document);
+    expect(results.map((r) => r.getAttribute('data-docid'))).toEqual([
+      'd1',
+      'd2',
+      'd3',
+      'd4',
+    ]);
+  });
+
   it('skips hidden image cards', () => {
     const card = (n: number, attrs = '') =>
       `<div data-lpage="https://example.com/${n}" data-docid="d${n}" ${attrs}><a><div jsaction="x"></div></a></div>`;

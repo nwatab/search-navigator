@@ -71,9 +71,10 @@ function getSearchRoots(pageType: PageType, doc: Document): HTMLDivElement[] {
     );
   }
   const roots = [doc.getElementById('rso') ?? doc.getElementById('search')];
-  if (pageType === 'all') {
-    // On the "All" tab, infinite scroll appends extra results inside
-    // #botstuff, outside #rso/#search (issue #76).
+  if (pageType === 'all' || pageType === 'image') {
+    // On the "All" and "Images" tabs, infinite scroll appends extra results
+    // inside #botstuff, outside #rso/#search (issue #76; for Images observed
+    // in Chrome on 2026-11-30: 100 cards in #rso, 199 more in #botstuff).
     roots.push(doc.getElementById('botstuff'));
   }
   return roots.filter((el): el is HTMLDivElement => el !== null);
