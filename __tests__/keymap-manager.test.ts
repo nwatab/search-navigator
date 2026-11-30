@@ -1,6 +1,7 @@
 import {
   createKeymapManager,
   defaultKeyConfigs,
+  keysEqual,
   type KeyConfigs,
 } from '../src/services/keymap-manager';
 import type { ChromeStorage } from '../src/services/chrome-storage';
@@ -52,7 +53,13 @@ describe('createKeymapManager', () => {
     expect(manager.getKeyConfigs().move_up).toBeNull();
     expect(
       manager.isKeyMatch(
-        { key: 'k', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false },
+        {
+          key: 'k',
+          ctrlKey: false,
+          altKey: false,
+          shiftKey: false,
+          metaKey: false,
+        },
         'move_up'
       )
     ).toBe(false);
@@ -107,5 +114,58 @@ describe('createKeymapManager', () => {
     expect(mockStorage.set).toHaveBeenCalledWith({ key_configs: newConfigs });
     expect(result).toEqual(newConfigs);
     expect(manager.getKeyConfigs()).toEqual(newConfigs);
+  });
+
+  it('matches unshifted letter shortcuts with Caps Lock on', async () => {
+    mockStorage.get.mockResolvedValue({});
+    const manager = await createKeymapManager(mockStorage);
+    // Caps Lock turns j into J without Shift.
+    const capsJ = {
+      key: 'J',
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+      metaKey: false,
+    };
+    expect(manager.isKeyMatch(capsJ, 'move_down')).toBe(true);
+    // Shift+J is still a different shortcut from j.
+    expect(manager.isKeyMatch({ ...capsJ, shiftKey: true }, 'move_down')).toBe(
+      false
+    );
+  });
+
+  it('setKeyConfigs updates the in-memory configs without writing storage', async () => {
+    mockStorage.get.mockResolvedValue({});
+    const manager = await createKeymapManager(mockStorage);
+    const configs: KeyConfigs<string> = {
+      ...defaultKeyConfigs,
+      move_down: {
+        key: 'n',
+        ctrl: false,
+        alt: false,
+        shift: false,
+        meta: false,
+      },
+    };
+    manager.setKeyConfigs(configs);
+    expect(mockStorage.set).not.toHaveBeenCalled();
+    const n = {
+      key: 'n',
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+      metaKey: false,
+    };
+    expect(manager.isKeyMatch(n, 'move_down')).toBe(true);
+  });
+});
+
+describe('keysEqual', () => {
+  it('compares unshifted Latin letters case-insensitively only', () => {
+    expect(keysEqual('J', 'j', false)).toBe(true);
+    expect(keysEqual('j', 'J', false)).toBe(true);
+    expect(keysEqual('J', 'j', true)).toBe(false);
+    expect(keysEqual('Enter', 'enter', false)).toBe(false);
+    expect(keysEqual('+', '+', true)).toBe(true);
   });
 });

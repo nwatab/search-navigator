@@ -61,3 +61,13 @@ describe('stringToKeyConfig', () => {
     });
   });
 });
+
+describe('the + key', () => {
+  it.each([
+    { key: '+', ctrl: false, alt: false, shift: false, meta: false },
+    { key: '+', ctrl: false, alt: false, shift: true, meta: false },
+    { key: '+', ctrl: true, alt: false, shift: true, meta: false },
+  ])('round-trips through the popup string: %o', (cfg) => {
+    expect(stringToKeyConfig(keyConfigToString(cfg))).toEqual(cfg);
+  });
+});

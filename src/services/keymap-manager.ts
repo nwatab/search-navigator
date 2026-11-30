@@ -37,6 +37,8 @@ export interface KeymapManager<T extends string> {
     action: Action
   ) => boolean;
   saveKeyConfigs: (configs: KeyConfigs<T>) => Promise<KeyConfigs<T>>;
+  /** Replace the in-memory configs only (another context already saved). */
+  setKeyConfigs: (configs: KeyConfigs<T>) => KeyConfigs<T>;
   clearKeyConfigs: () => Promise<KeyConfigs<T>>;
 }
 
@@ -140,6 +142,21 @@ export const defaultKeyConfigs: KeyConfigs<string> = {
   },
 } as const;
 
+/**
+ * Whether a pressed key equals a configured one. Unshifted single Latin
+ * letters compare case-insensitively, so Caps Lock (which turns `j` into
+ * `J` without Shift) does not disable letter shortcuts.
+ */
+export const keysEqual = (
+  pressed: string,
+  configured: string,
+  shift: boolean
+): boolean =>
+  pressed === configured ||
+  (!shift &&
+    /^[a-z]$/i.test(pressed) &&
+    pressed.toLowerCase() === configured.toLowerCase());
+
 export const createKeymapManager = async (
   storage: ChromeStorage
 ): Promise<KeymapManager<string>> => {
@@ -162,7 +179,7 @@ export const createKeymapManager = async (
       }
       const cfg = current[action];
       return cfg
-        ? e.key === cfg.key &&
+        ? keysEqual(e.key, cfg.key, e.shiftKey) &&
             e.ctrlKey === cfg.ctrl &&
             e.altKey === cfg.alt &&
             e.shiftKey === cfg.shift &&
@@ -173,6 +190,10 @@ export const createKeymapManager = async (
       await storage.set({ key_configs: configs });
       current = configs;
       return configs;
+    },
+    setKeyConfigs(configs: KeyConfigs<string>) {
+      current = { ...defaultKeyConfigs, ...configs };
+      return current;
     },
     async clearKeyConfigs() {
       await storage.remove('key_configs');

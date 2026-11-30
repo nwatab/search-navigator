@@ -52,7 +52,9 @@ export function stringToKeyConfig<T extends string>(str: string): KeyConfig<T> {
     shift: false,
     meta: false,
   };
-  str.split('+').forEach((part) => {
+  // Split on the separator keyConfigToString uses (' + '), not on '+', so
+  // that the '+' key itself survives ("Shift + +" → Shift, '+').
+  str.split(' + ').forEach((part) => {
     const trimmedPart = part.trim();
     switch (trimmedPart) {
       case 'Ctrl':
