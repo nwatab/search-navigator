@@ -1,5 +1,6 @@
 import {
   addClass,
+  isInteractiveElement,
   getDeepActiveElement,
   isEditableElement,
   isKeyEventFromEditable,
@@ -227,5 +228,27 @@ describe('isKeyEventFromEditable', () => {
     const link = document.getElementById('link')!;
     link.focus();
     expect(enterSeenAtDocument(link)).toBe(false);
+  });
+});
+
+describe('isInteractiveElement', () => {
+  it('is true for links, buttons and elements inside them', () => {
+    document.body.innerHTML = `
+      <a id="a" href="/x"><span id="in-a">x</span></a>
+      <button id="b"></button>
+      <div id="r" role="button"></div>
+      <details><summary id="s">s</summary></details>
+      <a id="no-href">x</a>
+      <div id="d"></div>`;
+    const el = (id: string) => document.getElementById(id);
+    expect(isInteractiveElement(el('a'))).toBe(true);
+    expect(isInteractiveElement(el('in-a'))).toBe(true);
+    expect(isInteractiveElement(el('b'))).toBe(true);
+    expect(isInteractiveElement(el('r'))).toBe(true);
+    expect(isInteractiveElement(el('s'))).toBe(true);
+    expect(isInteractiveElement(el('no-href'))).toBe(false);
+    expect(isInteractiveElement(el('d'))).toBe(false);
+    expect(isInteractiveElement(document.body)).toBe(false);
+    expect(isInteractiveElement(null)).toBe(false);
   });
 });
