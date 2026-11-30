@@ -27,7 +27,8 @@ import {
   openGoogleImagePreview,
   RATE_PROMPT_TOAST_ID,
   RATE_URL,
-  saveRatingState,
+  saveRatingOpens,
+  saveRatingStatus,
   scrollIntoViewIfOutsideViewport,
   shouldShowRatePrompt,
   simulateYouTubeHover,
@@ -77,7 +78,7 @@ import './style.scss';
     const next = incrementOpens(ratingState);
     if (next === ratingState) return;
     ratingState = next;
-    void saveRatingState(storageSync, ratingState).catch(() => {});
+    void saveRatingOpens(storageSync, ratingState.opens).catch(() => {});
   };
 
   const maybeShowRatePrompt = (theme: 'light' | 'dark') => {
@@ -89,12 +90,12 @@ import './style.scss';
     // that ignoring it (leaving without clicking) never re-shows it on the next
     // page load. Clicking "Rate" simply upgrades the status to 'rated'.
     ratingState = markDismissed(ratingState);
-    void saveRatingState(storageSync, ratingState).catch(() => {});
+    void saveRatingStatus(storageSync, ratingState.status).catch(() => {});
     const toast = createRatePromptToast(theme, {
       onRate: () => {
         window.open(RATE_URL, '_blank', 'noopener');
         ratingState = markRated(ratingState);
-        void saveRatingState(storageSync, ratingState).catch(() => {});
+        void saveRatingStatus(storageSync, ratingState.status).catch(() => {});
         toast.remove();
       },
       onDismiss: () => {

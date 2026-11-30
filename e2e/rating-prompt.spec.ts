@@ -2,7 +2,8 @@ import { expect, test } from './fixtures';
 import { HIGHLIGHT_SELECTOR, serveFixtures } from './helpers';
 import type { BrowserContext } from '@playwright/test';
 
-const GOOGLE_ALL_URL = 'https://www.google.com/search?q=github+closes+comment+pr';
+const GOOGLE_ALL_URL =
+  'https://www.google.com/search?q=github+closes+comment+pr';
 const TOAST = '#sn-rate-prompt';
 
 test.beforeEach(async ({ context }) => {
@@ -35,8 +36,8 @@ const persistedStatus = async (context: BrowserContext) => {
   return sw.evaluate(
     () =>
       new Promise<string | undefined>((resolve) =>
-        chrome.storage.sync.get('rating_state', (r) =>
-          resolve(r.rating_state?.status)
+        chrome.storage.sync.get(['rating_status', 'rating_state'], (r) =>
+          resolve(r.rating_status ?? r.rating_state?.status)
         )
       )
   );

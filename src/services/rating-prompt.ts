@@ -7,7 +7,14 @@ export const RATE_URL =
 // How many result-opens a user makes before we ask, once, for a rating.
 export const RATE_PROMPT_OPENS_THRESHOLD = 15;
 
-const STORAGE_KEY = 'rating_state';
+// The counter and the status live under separate keys. A tab writes only the
+// key it changed, so a tab holding a stale copy (loaded before another tab
+// showed the prompt) cannot write 'pending' back over 'dismissed'/'rated'.
+const OPENS_KEY = 'rating_opens';
+const STATUS_KEY = 'rating_status';
+// Up to 1.12.x, both were stored together under this key. Still read so
+// existing installs keep their state.
+const LEGACY_KEY = 'rating_state';
 
 export type RatePromptStatus = 'pending' | 'rated' | 'dismissed';
 
@@ -48,13 +55,24 @@ export const shouldShowRatePrompt = (
 export const getRatingState = async (
   storage: ChromeStorage
 ): Promise<RatingState> => {
-  const stored = await storage.get<{ rating_state?: Partial<RatingState> }>(
-    STORAGE_KEY
-  );
-  return { ...defaultRatingState, ...(stored?.rating_state ?? {}) };
+  const stored = await storage.get<{
+    rating_opens?: number;
+    rating_status?: RatePromptStatus;
+    rating_state?: Partial<RatingState>;
+  }>([OPENS_KEY, STATUS_KEY, LEGACY_KEY]);
+  const legacy = stored?.rating_state ?? {};
+  return {
+    opens: stored?.rating_opens ?? legacy.opens ?? defaultRatingState.opens,
+    status: stored?.rating_status ?? legacy.status ?? defaultRatingState.status,
+  };
 };
 
-export const saveRatingState = (
+export const saveRatingOpens = (
   storage: ChromeStorage,
-  state: RatingState
-): Promise<void> => storage.set({ [STORAGE_KEY]: state });
+  opens: number
+): Promise<void> => storage.set({ [OPENS_KEY]: opens });
+
+export const saveRatingStatus = (
+  storage: ChromeStorage,
+  status: RatePromptStatus
+): Promise<void> => storage.set({ [STATUS_KEY]: status });
