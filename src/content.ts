@@ -15,6 +15,7 @@ import {
   getSearchResults,
   highlight,
   incrementOpens,
+  isGoogleImageSearchUrl,
   isHashOnlyTraverse,
   isKeyEventFromEditable,
   markDismissed,
@@ -84,9 +85,9 @@ import './style.scss';
     const { signal } = keydownAbortController;
 
     let currentIndex: number = 0;
-    // Index of the image result whose preview panel was opened with Enter;
+    // Image card whose preview panel the extension opened (null once closed);
     // pressing Enter again on it opens the source page (issue #72).
-    let enlargedIndex: number | null = null;
+    let enlargedCard: HTMLElement | null = null;
     let pageType: PageType;
     try {
       pageType = getPageType(window.location);
@@ -157,14 +158,17 @@ import './style.scss';
     const moveInImageGrid = (direction: GridDirection) => {
       // Re-query: infinite scroll appends cards. Keep pointing at the same card.
       const selected = results[currentIndex];
-      results = getSearchResults(document, pageType);
-      if (results.length === 0) return;
+      const fresh = getSearchResults(document, pageType);
+      // Keep the current list (and its highlight) if the grid is momentarily
+      // empty, so the old highlight can still be cleared later.
+      if (fresh.length === 0) return;
+      results = fresh;
       const keptIndex = selected ? results.indexOf(selected as never) : -1;
       if (keptIndex < 0) {
         // The selected card was re-rendered or removed: clear its highlight
         // and start over from the first card.
         if (selected) unhighlight([selected], 0);
-        enlargedIndex = null;
+        enlargedCard = null;
         currentIndex = 0;
         highlight(results, currentIndex, theme, { scrollIntoView: true });
         return;
@@ -188,10 +192,10 @@ import './style.scss';
       highlight(results, currentIndex, theme, { scrollIntoView: true });
       // While the preview the extension opened is still open, it follows.
       if (
-        enlargedIndex !== null &&
+        enlargedCard !== null &&
         openGoogleImagePreview(results[currentIndex])
       ) {
-        enlargedIndex = currentIndex;
+        enlargedCard = results[currentIndex];
       }
     };
 
@@ -205,7 +209,7 @@ import './style.scss';
         window,
         (traverse) => {
           if (!isHashOnlyTraverse(traverse)) return;
-          enlargedIndex = null;
+          enlargedCard = null;
           const selected = results[currentIndex];
           if (!selected) return;
           // Wait for Google's re-layout before measuring.
@@ -322,13 +326,14 @@ import './style.scss';
             const { source } = getGoogleImageResultAnchors(currentResult);
             const { ctrlKey, metaKey, shiftKey } = e;
             const hasModifier = ctrlKey || metaKey || shiftKey;
-            const previewShowsCurrent = enlargedIndex === currentIndex;
+            // Compare cards, not indexes: re-queries can shift positions.
+            const previewShowsCurrent = enlargedCard === currentResult;
             if (
               !hasModifier &&
               !previewShowsCurrent &&
               openGoogleImagePreview(currentResult)
             ) {
-              enlargedIndex = currentIndex;
+              enlargedCard = currentResult;
               return;
             }
             if (!source?.href) return;
@@ -520,7 +525,9 @@ import './style.scss';
   // Back/forward: re-initialise, except when only the hash changed (e.g.
   // closing the Google Images preview), so the selection is kept.
   onHistoryTraverse(window, (traverse) => {
-    if (!isHashOnlyTraverse(traverse)) safeInit();
+    const keepState =
+      isHashOnlyTraverse(traverse) && isGoogleImageSearchUrl(traverse.to);
+    if (!keepState) safeInit();
   });
 
   // Listen for keymap updates from background script

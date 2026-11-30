@@ -1,4 +1,7 @@
-import { getGoogleSearchTabType } from '../src/services';
+import {
+  getGoogleSearchTabType,
+  isGoogleImageSearchUrl,
+} from '../src/services';
 
 describe('getGoogleSearchTabType', () => {
   it('should return null when no search query is present', () => {
@@ -105,5 +108,27 @@ describe('getGoogleSearchTabType', () => {
     const urlSearchParams = new URLSearchParams('q=test&tbm=ISCH');
     expect(getGoogleSearchTabType(urlSearchParams)).toBe('all');
     warnSpy.mockRestore();
+  });
+});
+
+describe('isGoogleImageSearchUrl', () => {
+  it('matches Google Images search pages (udm=2 or tbm=isch)', () => {
+    expect(
+      isGoogleImageSearchUrl('https://www.google.com/search?q=cat&udm=2#sv=x')
+    ).toBe(true);
+    expect(
+      isGoogleImageSearchUrl('https://www.google.com/search?tbm=isch&q=cat')
+    ).toBe(true);
+  });
+  it('does not match other tabs or sites', () => {
+    expect(isGoogleImageSearchUrl('https://www.google.com/search?q=cat')).toBe(
+      false
+    );
+    expect(
+      isGoogleImageSearchUrl('https://www.google.com/search?q=cat&udm=50')
+    ).toBe(false);
+    expect(
+      isGoogleImageSearchUrl('https://www.youtube.com/results?search_query=a')
+    ).toBe(false);
   });
 });

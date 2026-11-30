@@ -71,10 +71,9 @@ function getSearchRoots(pageType: PageType, doc: Document): HTMLDivElement[] {
     );
   }
   const roots = [doc.getElementById('rso') ?? doc.getElementById('search')];
-  if (pageType === 'all' || pageType === 'image') {
-    // On the "All" and "Images" tabs, infinite scroll appends extra results
-    // inside #botstuff, outside #rso/#search (issue #76; for Images observed
-    // in Chrome on 2026-11-30: 100 cards in #rso, 199 more in #botstuff).
+  if (pageType === 'all') {
+    // On the "All" tab, infinite scroll appends extra results inside
+    // #botstuff, outside #rso/#search (issue #76).
     roots.push(doc.getElementById('botstuff'));
   }
   return roots.filter((el): el is HTMLDivElement => el !== null);
@@ -98,7 +97,13 @@ export const getGoogleSearchResults = (
   }
 
   if (tabType === 'image') {
-    const cards = roots.flatMap(collectGoogleImageCards);
+    // Infinite scroll appends image cards inside #botstuff too (observed in
+    // Chrome on 2026-11-30: 100 cards in #rso, 199 more in #botstuff). Only
+    // cards are taken from there: its <h3>s are not images.
+    const cardRoots = [...roots, doc.getElementById('botstuff')].filter(
+      (el): el is HTMLElement => el !== null
+    );
+    const cards = cardRoots.flatMap(collectGoogleImageCards);
     if (cards.length > 0) return cards;
     // Older image layout: cards were found by their <h3> titles.
   }

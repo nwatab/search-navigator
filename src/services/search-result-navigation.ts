@@ -59,6 +59,18 @@ export function getGoogleSearchTabType(
   return 'all';
 }
 
+/** Whether `href` is a Google Images search page. */
+export const isGoogleImageSearchUrl = (href: string): boolean => {
+  const url = new URL(href);
+  return (
+    url.hostname === 'www.google.com' &&
+    url.pathname === '/search' &&
+    url.searchParams.has('q') &&
+    (url.searchParams.get('udm') === '2' ||
+      url.searchParams.get('tbm') === 'isch')
+  );
+};
+
 export const getPageType = (location: Location): PageType => {
   const url = new URL(location.href);
 

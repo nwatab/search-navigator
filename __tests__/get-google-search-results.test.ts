@@ -77,6 +77,21 @@ describe('get Google search results', () => {
     ]);
   });
 
+  it('does not take <h3>s from #botstuff in the older image layout', () => {
+    const dom = new JSDOM(
+      `<div id="search"><div id="rso">
+         <div><div><h3>image 1</h3></div></div>
+         <div><div><h3>image 2</h3></div></div>
+       </div></div>
+       <div id="botstuff"><div><div><h3>Related searches</h3></div></div></div>`
+    );
+    const results = getGoogleSearchResults('image', dom.window.document);
+    expect(results.map((r) => r.textContent?.trim())).toEqual([
+      'image 1',
+      'image 2',
+    ]);
+  });
+
   it('skips hidden image cards', () => {
     const card = (n: number, attrs = '') =>
       `<div data-lpage="https://example.com/${n}" data-docid="d${n}" ${attrs}><a><div jsaction="x"></div></a></div>`;
