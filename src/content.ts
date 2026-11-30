@@ -17,6 +17,7 @@ import {
   incrementOpens,
   isGoogleImageSearchUrl,
   isHashOnlyTraverse,
+  isInteractiveElement,
   isKeyEventFromEditable,
   markDismissed,
   markRated,
@@ -40,6 +41,28 @@ import './style.scss';
   // init() re-runs on SPA navigation (yt-navigate-finish, popstate). Abort the
   // previous keydown listener so each keypress is handled exactly once (issue #73).
   let keydownAbortController: AbortController | null = null;
+
+  // Whether keyboard focus was last moved by the user's Tab key. Enter then
+  // activates the focused link or button natively. Google moves focus itself
+  // too (e.g. into the image preview after Enter, observed 2026-11-30), so
+  // focus alone does not mean the user chose that element.
+  let focusMovedByTab = false;
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key === 'Tab') focusMovedByTab = true;
+      else if (!['Enter', 'Shift', 'Control', 'Alt', 'Meta'].includes(e.key))
+        focusMovedByTab = false;
+    },
+    true
+  );
+  document.addEventListener(
+    'mousedown',
+    () => {
+      focusMovedByTab = false;
+    },
+    true
+  );
 
   // Rating nudge: count genuine result-opens and, once past the threshold, show
   // a single dismissible toast asking for a store rating. All local; no tracking.
@@ -304,6 +327,11 @@ import './style.scss';
             }
           }
         } else if (keymapManager.isKeyMatch(e, 'open_link')) {
+          // The user moved focus to a link or button with Tab: let Enter
+          // activate it natively instead of opening the highlighted result.
+          if (focusMovedByTab && isInteractiveElement(e.target)) {
+            return;
+          }
           // open link or expand section
           e.preventDefault();
           if (
@@ -391,8 +419,11 @@ import './style.scss';
             // Ctrl+Click or Cmd+Click → new tab
             window.open(link.href, '_blank');
           } else if (shiftKey) {
-            // Shift+Click → new window (popup)
-            // any non-undefined "features" string forces a new window
+            // Shift+Enter → new window, like Shift+Click. Chromium opens a
+            // new normal window because Shift is held during the keypress;
+            // the features string does not decide it (without Shift,
+            // window.open(url, '_blank', '') opens a tab). Checked with
+            // Playwright Chromium on 2026-11-30.
             window.open(link.href, '_blank', '');
           } else {
             // plain Enter/Click → same tab

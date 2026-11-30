@@ -105,3 +105,12 @@ export const isKeyEventFromEditable = (
   [e.composedPath()[0], e.target, getDeepActiveElement(doc)]
     .filter(isElement)
     .some(isEditableElement);
+
+/**
+ * Whether `target` is (or is inside) an element that Enter activates
+ * natively: a link, a button or a disclosure summary.
+ */
+export const isInteractiveElement = (target: EventTarget | null): boolean =>
+  target instanceof Element &&
+  target.closest('a[href], button, [role="button"], [role="link"], summary') !==
+    null;
