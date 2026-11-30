@@ -43,3 +43,15 @@ export const unhighlight = (results: HTMLElement[], index: number): void => {
   removeClass(result, 'sn-selected-dark');
   removeClass(result, 'sn-selected-light');
 };
+
+/**
+ * Removes the extension's highlight from every element in the document.
+ */
+export const clearAllHighlights = (doc: Document): void => {
+  doc
+    .querySelectorAll('.sn-selected-dark, .sn-selected-light')
+    .forEach((el) => {
+      removeClass(el, 'sn-selected-dark');
+      removeClass(el, 'sn-selected-light');
+    });
+};

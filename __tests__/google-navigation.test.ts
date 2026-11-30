@@ -1,5 +1,6 @@
 import {
   getGoogleSearchTabType,
+  getSearchQuery,
   isGoogleImageSearchUrl,
 } from '../src/services';
 
@@ -130,5 +131,15 @@ describe('isGoogleImageSearchUrl', () => {
     expect(
       isGoogleImageSearchUrl('https://www.youtube.com/results?search_query=a')
     ).toBe(false);
+  });
+});
+
+describe('getSearchQuery', () => {
+  it('reads q on Google and search_query on YouTube', () => {
+    expect(getSearchQuery('?q=cat&udm=2')).toBe('cat');
+    expect(getSearchQuery('?search_query=prokofiev+piano')).toBe(
+      'prokofiev piano'
+    );
+    expect(getSearchQuery('?v=abc')).toBeNull();
   });
 });
