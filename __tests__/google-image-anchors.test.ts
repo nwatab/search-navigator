@@ -2,7 +2,6 @@ import { JSDOM } from 'jsdom';
 import path from 'path';
 import {
   getGoogleImageResultAnchors,
-  isGoogleImagePreviewOpen,
   openGoogleImagePreview,
   getGoogleSearchResults,
 } from '../src/services';
@@ -36,16 +35,6 @@ describe('get Google image result anchors', () => {
   });
 });
 
-describe('isGoogleImagePreviewOpen', () => {
-  const at = (hash: string) => ({ hash }) as Location;
-  it('is true only for the #sv= hash Google sets while the preview is open', () => {
-    expect(isGoogleImagePreviewOpen(at('#sv=abc'))).toBe(true);
-    expect(isGoogleImagePreviewOpen(at(''))).toBe(false);
-    expect(isGoogleImagePreviewOpen(at('#svx'))).toBe(false);
-    expect(isGoogleImagePreviewOpen(at('#sva=1'))).toBe(false);
-  });
-});
-
 describe('openGoogleImagePreview', () => {
   it('clicks the [jsaction] element inside the thumbnail anchor', () => {
     const dom = new JSDOM(
@@ -67,5 +56,14 @@ describe('openGoogleImagePreview', () => {
     expect(
       openGoogleImagePreview(dom.window.document.getElementById('card')!)
     ).toBe(false);
+  });
+
+  it('returns false for a card that is no longer in the document', () => {
+    const dom = new JSDOM(
+      `<div id="card"><a><div jsaction="x"></div></a></div>`
+    );
+    const card = dom.window.document.getElementById('card')!;
+    card.remove();
+    expect(openGoogleImagePreview(card)).toBe(false);
   });
 });

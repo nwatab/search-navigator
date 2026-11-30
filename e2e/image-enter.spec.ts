@@ -13,8 +13,9 @@ test.beforeEach(async ({ context }) => {
 
 /**
  * The fixture's scripts are stripped, so stand in for Google: a click inside
- * a card's thumbnail opens the preview, which Google signals with a `#sv=…`
- * hash (observed in Chrome on 2026-11-30). Records which card was previewed.
+ * a card's thumbnail opens the preview. Observed in Chrome on 2026-11-30:
+ * opening pushes a `#sv=…` hash, switching replaces it, and closing (Esc or
+ * the close button) goes back in history. Records which card was previewed.
  */
 const simulateGooglePreview = (page: Page) =>
   page.evaluate(() => {
@@ -30,9 +31,20 @@ const simulateGooglePreview = (page: Page) =>
         return;
       e.preventDefault();
       document.body.dataset.previewed = card.getAttribute('data-docid') ?? '';
-      history.replaceState(null, '', `#sv=${card.getAttribute('data-docid')}`);
+      const hash = `#sv=${card.getAttribute('data-docid')}`;
+      if (location.hash.startsWith('#sv=')) {
+        history.replaceState(null, '', hash);
+      } else {
+        history.pushState(null, '', hash);
+      }
     });
   });
+
+/** Close the preview the way Google does: back in history. */
+const closePreview = async (page: Page) => {
+  await page.evaluate(() => history.back());
+  await expect(page).not.toHaveURL(/#sv=/);
+};
 
 const highlightedBox = (page: Page) =>
   page.locator(HIGHLIGHT_SELECTOR).evaluate((el) => {
@@ -88,10 +100,7 @@ test('after the preview is closed, Enter enlarges again instead of opening the s
 
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#sv=/);
-  // Google closes the panel on Esc and clears the hash.
-  await page.evaluate(() =>
-    history.replaceState(null, '', location.pathname + location.search)
-  );
+  await closePreview(page);
 
   let popupsOpened = 0;
   page.on('popup', () => popupsOpened++);

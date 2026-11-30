@@ -1,16 +1,6 @@
 import { waitForSelector } from './dom-utils';
 
-/**
- * Return an array of visible children (not display:none, not aria-hidden="true").
- */
-const getVisibleElements = (el: Element): Element[] =>
-  Array.from(el.children).filter((child): child is Element => {
-    const style = child.getAttribute('style') || '';
-    const isHiddenStyle = /\bdisplay\s*:\s*none\b/.test(style);
-    const isAriaHidden = child.getAttribute('aria-hidden') === 'true';
-    return !isHiddenStyle && !isAriaHidden;
-  });
-
+/** Hidden via inline display:none or aria-hidden="true". */
 const isHidden = (el: Element): boolean =>
   /\bdisplay\s*:\s*none\b/.test(el.getAttribute('style') || '') ||
   el.getAttribute('aria-hidden') === 'true';
@@ -19,9 +9,14 @@ const isHidden = (el: Element): boolean =>
  * same rules as getVisibleElements. */
 const isHiddenWithin = (el: Element, root: Element): boolean =>
   el !== root &&
-  el !== null &&
   (isHidden(el) ||
     (el.parentElement !== null && isHiddenWithin(el.parentElement, root)));
+
+/**
+ * Return an array of visible children (not display:none, not aria-hidden="true").
+ */
+const getVisibleElements = (el: Element): Element[] =>
+  Array.from(el.children).filter((child) => !isHidden(child));
 
 const collectSingleHeadingsForGoogle = (
   searchRootEl: Element,

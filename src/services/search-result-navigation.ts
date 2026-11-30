@@ -59,15 +59,6 @@ export function getGoogleSearchTabType(
   return 'all';
 }
 
-/**
- * Whether two URLs differ only in their hash. Google Images opens its preview
- * by adding `#sv=…` and closes it (Esc) by going back in history, which fires
- * popstate on the same page (observed in Chrome on 2026-11-30). Such a
- * popstate is not a navigation, so the extension must keep its state.
- */
-export const differsOnlyInHash = (a: string, b: string): boolean =>
-  a.split('#')[0] === b.split('#')[0];
-
 export const getPageType = (location: Location): PageType => {
   const url = new URL(location.href);
 

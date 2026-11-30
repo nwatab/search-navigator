@@ -8,7 +8,6 @@ import {
   createRatePromptToast,
   defaultRatingState,
   detectTheme,
-  differsOnlyInHash,
   findGridNeighbor,
   getGoogleImageResultAnchors,
   getPageType,
@@ -16,10 +15,11 @@ import {
   getSearchResults,
   highlight,
   incrementOpens,
-  isGoogleImagePreviewOpen,
+  isHashOnlyTraverse,
   isKeyEventFromEditable,
   markDismissed,
   markRated,
+  onHistoryTraverse,
   openGoogleImagePreview,
   RATE_PROMPT_TOAST_ID,
   RATE_URL,
@@ -175,26 +175,37 @@ import './style.scss';
         currentIndex,
         direction
       );
-      if (next === null) return;
+      if (next === null) {
+        // Bottom of a column: scroll so Google's infinite scroll loads more
+        // cards; the next press re-queries and can move into them.
+        if (direction === 'down') {
+          window.scrollBy({ top: window.innerHeight / 2, behavior: 'instant' });
+        }
+        return;
+      }
       unhighlight(results, currentIndex);
       currentIndex = next;
       highlight(results, currentIndex, theme, { scrollIntoView: true });
+      // While the preview the extension opened is still open, it follows.
       if (
-        isGoogleImagePreviewOpen(window.location) &&
+        enlargedIndex !== null &&
         openGoogleImagePreview(results[currentIndex])
       ) {
         enlargedIndex = currentIndex;
       }
     };
 
-    // Google closes the image preview by going back in history (Esc). The
-    // grid then reflows (3 → 5 columns), which can move the selected card off
-    // screen; bring it back into view so the previewed image stays in sight.
+    // Google closes the image preview (Esc or its close button) by going
+    // back in history, changing only the hash. Treat that as "preview
+    // closed", independent of the hash format. The grid then reflows
+    // (3 → 5 columns), which can move the selected card off screen; bring it
+    // back into view so the previewed image stays in sight.
     if (pageType === 'image') {
-      window.addEventListener(
-        'popstate',
-        () => {
-          if (isGoogleImagePreviewOpen(window.location)) return;
+      onHistoryTraverse(
+        window,
+        (traverse) => {
+          if (!isHashOnlyTraverse(traverse)) return;
+          enlargedIndex = null;
           const selected = results[currentIndex];
           if (!selected) return;
           // Wait for Google's re-layout before measuring.
@@ -306,14 +317,12 @@ import './style.scss';
           if (pageType === 'image') {
             // First Enter enlarges (opens Google's preview panel); Enter
             // again — or any modifier — opens the source page (issue #72).
-            // Once the panel is closed (Esc, Google's own), Enter enlarges
-            // again.
+            // Once the panel is closed (Esc or its close button, Google's
+            // own), Enter enlarges again.
             const { source } = getGoogleImageResultAnchors(currentResult);
             const { ctrlKey, metaKey, shiftKey } = e;
             const hasModifier = ctrlKey || metaKey || shiftKey;
-            const previewShowsCurrent =
-              enlargedIndex === currentIndex &&
-              isGoogleImagePreviewOpen(window.location);
+            const previewShowsCurrent = enlargedIndex === currentIndex;
             if (
               !hasModifier &&
               !previewShowsCurrent &&
@@ -497,11 +506,7 @@ import './style.scss';
     );
   }
 
-  // URL of the page state init() last ran for (hash ignored when comparing).
-  let lastInitUrl = window.location.href;
-
   const safeInit = () => {
-    lastInitUrl = window.location.href;
     init().catch((error) => {
       console.error('search-navigator: failed to initialize', error);
     });
@@ -512,10 +517,10 @@ import './style.scss';
   // YouTube navigation event listener
   document.addEventListener('yt-navigate-finish', safeInit);
 
-  // popstate (back/forward) event listener. Ignore hash-only changes, such as
-  // closing the Google Images preview with Esc, so the selection is kept.
-  window.addEventListener('popstate', () => {
-    if (!differsOnlyInHash(lastInitUrl, window.location.href)) safeInit();
+  // Back/forward: re-initialise, except when only the hash changed (e.g.
+  // closing the Google Images preview), so the selection is kept.
+  onHistoryTraverse(window, (traverse) => {
+    if (!isHashOnlyTraverse(traverse)) safeInit();
   });
 
   // Listen for keymap updates from background script

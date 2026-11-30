@@ -11,3 +11,4 @@ export * from './keymap-utils';
 export * from './rating-prompt';
 export * from './rate-prompt-toast';
 export * from './grid-navigation';
+export * from './history-traverse';
