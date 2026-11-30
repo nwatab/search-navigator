@@ -92,3 +92,20 @@ test('survives an empty result list and recovers when results appear', async ({
   );
   expect(errors).toEqual([]);
 });
+
+test('tab-switch keys still work on a search page without a results container', async ({
+  context,
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await serveFixtures(context, {});
+  // The placeholder page has no #rso/#search, so waiting for the search
+  // root times out (5 s).
+  await page.goto('https://www.google.com/search?q=cat&udm=99');
+  await page.waitForTimeout(5500);
+  await page.keyboard.press('j');
+  await page.keyboard.press('i');
+  await page.waitForURL(/tbm=isch/);
+  expect(new URL(page.url()).searchParams.get('q')).toBe('cat');
+  expect(errors).toEqual([]);
+});
