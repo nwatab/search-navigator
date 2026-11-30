@@ -1,4 +1,4 @@
-import { getGoogleSearchTabType } from '../src/services';
+import { differsOnlyInHash, getGoogleSearchTabType } from '../src/services';
 
 describe('getGoogleSearchTabType', () => {
   it('should return null when no search query is present', () => {
@@ -105,5 +105,25 @@ describe('getGoogleSearchTabType', () => {
     const urlSearchParams = new URLSearchParams('q=test&tbm=ISCH');
     expect(getGoogleSearchTabType(urlSearchParams)).toBe('all');
     warnSpy.mockRestore();
+  });
+});
+
+describe('differsOnlyInHash', () => {
+  const base = 'https://www.google.com/search?q=cat&udm=2';
+  it('is true when only the hash differs (Google Images preview open/close)', () => {
+    expect(differsOnlyInHash(base, `${base}#sv=abc`)).toBe(true);
+    expect(differsOnlyInHash(`${base}#sv=abc`, base)).toBe(true);
+    expect(differsOnlyInHash(base, base)).toBe(true);
+  });
+  it('is false for a different page', () => {
+    expect(
+      differsOnlyInHash(base, 'https://www.google.com/search?q=dog&udm=2')
+    ).toBe(false);
+    expect(
+      differsOnlyInHash(
+        'https://www.youtube.com/results?search_query=a',
+        'https://www.youtube.com/watch?v=x'
+      )
+    ).toBe(false);
   });
 });

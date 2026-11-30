@@ -139,3 +139,23 @@ test('the open preview follows the selection', async ({ page }) => {
     selected!
   );
 });
+
+test('closing the preview (history back, as Google does on Esc) keeps the selection', async ({
+  page,
+}) => {
+  await page.goto(GOOGLE_IMAGE_URL);
+  const highlighted = page.locator(HIGHLIGHT_SELECTOR);
+  await expect(highlighted).toHaveCount(1);
+  await page.keyboard.press('l');
+  const selected = (await highlightedBox(page)).docid;
+
+  // Google pushes `#sv=…` when the preview opens and goes back on Esc,
+  // which fires popstate on the same page (observed in Chrome, 2026-11-30).
+  await page.evaluate(() => history.pushState(null, '', '#sv=x'));
+  await page.evaluate(() => history.back());
+  await expect(page).not.toHaveURL(/#sv=/);
+  await page.waitForTimeout(300);
+
+  await expect(highlighted).toHaveCount(1);
+  expect((await highlightedBox(page)).docid).toBe(selected);
+});

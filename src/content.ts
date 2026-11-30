@@ -8,6 +8,7 @@ import {
   createRatePromptToast,
   defaultRatingState,
   detectTheme,
+  differsOnlyInHash,
   findGridNeighbor,
   getGoogleImageResultAnchors,
   getPageType,
@@ -474,7 +475,11 @@ import './style.scss';
     );
   }
 
+  // URL of the page state init() last ran for (hash ignored when comparing).
+  let lastInitUrl = window.location.href;
+
   const safeInit = () => {
+    lastInitUrl = window.location.href;
     init().catch((error) => {
       console.error('search-navigator: failed to initialize', error);
     });
@@ -485,8 +490,11 @@ import './style.scss';
   // YouTube navigation event listener
   document.addEventListener('yt-navigate-finish', safeInit);
 
-  // popstate (back/forward) event listener
-  window.addEventListener('popstate', safeInit);
+  // popstate (back/forward) event listener. Ignore hash-only changes, such as
+  // closing the Google Images preview with Esc, so the selection is kept.
+  window.addEventListener('popstate', () => {
+    if (!differsOnlyInHash(lastInitUrl, window.location.href)) safeInit();
+  });
 
   // Listen for keymap updates from background script
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
