@@ -3,23 +3,29 @@ import {
   UPDATE_KEYMAPPINGS_MESSAGE,
 } from './constants';
 import { keymapManagerPromise, storageSync } from './dependency-injection';
-import type { PageType } from './services';
+import type { GridDirection, PageType } from './services';
 import {
   createRatePromptToast,
   defaultRatingState,
   detectTheme,
+  findGridNeighbor,
   getGoogleImageResultAnchors,
   getPageType,
   getRatingState,
   getSearchResults,
   highlight,
   incrementOpens,
+  isGoogleImageSearchUrl,
+  isHashOnlyTraverse,
   isKeyEventFromEditable,
   markDismissed,
   markRated,
+  onHistoryTraverse,
+  openGoogleImagePreview,
   RATE_PROMPT_TOAST_ID,
   RATE_URL,
   saveRatingState,
+  scrollIntoViewIfOutsideViewport,
   shouldShowRatePrompt,
   simulateYouTubeHover,
   togglePeopleAlsoAskAccordion,
@@ -79,9 +85,9 @@ import './style.scss';
     const { signal } = keydownAbortController;
 
     let currentIndex: number = 0;
-    // Index of the image result whose preview panel was opened with Enter;
+    // Image card whose preview panel the extension opened (null once closed);
     // pressing Enter again on it opens the source page (issue #72).
-    let enlargedIndex: number | null = null;
+    let enlargedCard: HTMLElement | null = null;
     let pageType: PageType;
     try {
       pageType = getPageType(window.location);
@@ -122,6 +128,101 @@ import './style.scss';
       }
     }
 
+    // Google Images is a masonry grid: move spatially (j/k within a column,
+    // h/l to the neighbouring column) instead of in DOM order. If the preview
+    // panel is open, it follows the selection.
+    const gridDirectionFor = (e: KeyboardEvent): GridDirection | null => {
+      if (
+        keymapManager.isKeyMatch(e, 'move_down') ||
+        keymapManager.isKeyMatch(e, 'arrow_move_down')
+      )
+        return 'down';
+      if (
+        keymapManager.isKeyMatch(e, 'move_up') ||
+        keymapManager.isKeyMatch(e, 'arrow_move_up')
+      )
+        return 'up';
+      if (
+        keymapManager.isKeyMatch(e, 'navigate_previous') ||
+        keymapManager.isKeyMatch(e, 'arrow_navigate_previous')
+      )
+        return 'left';
+      if (
+        keymapManager.isKeyMatch(e, 'navigate_next') ||
+        keymapManager.isKeyMatch(e, 'arrow_navigate_next')
+      )
+        return 'right';
+      return null;
+    };
+
+    const moveInImageGrid = (direction: GridDirection) => {
+      // Re-query: infinite scroll appends cards. Keep pointing at the same card.
+      const selected = results[currentIndex];
+      const fresh = getSearchResults(document, pageType);
+      // Keep the current list (and its highlight) if the grid is momentarily
+      // empty, so the old highlight can still be cleared later.
+      if (fresh.length === 0) return;
+      results = fresh;
+      const keptIndex = selected ? results.indexOf(selected as never) : -1;
+      if (keptIndex < 0) {
+        // The selected card was re-rendered or removed: clear its highlight
+        // and start over from the first card.
+        if (selected) unhighlight([selected], 0);
+        enlargedCard = null;
+        currentIndex = 0;
+        highlight(results, currentIndex, theme, { scrollIntoView: true });
+        return;
+      }
+      currentIndex = keptIndex;
+      const next = findGridNeighbor(
+        results.map((r) => r.getBoundingClientRect()),
+        currentIndex,
+        direction
+      );
+      if (next === null) {
+        // Bottom of a column: scroll so Google's infinite scroll loads more
+        // cards; the next press re-queries and can move into them.
+        if (direction === 'down') {
+          window.scrollBy({ top: window.innerHeight / 2, behavior: 'instant' });
+        }
+        return;
+      }
+      unhighlight(results, currentIndex);
+      currentIndex = next;
+      highlight(results, currentIndex, theme, { scrollIntoView: true });
+      // While the preview the extension opened is still open, it follows.
+      if (
+        enlargedCard !== null &&
+        openGoogleImagePreview(results[currentIndex])
+      ) {
+        enlargedCard = results[currentIndex];
+      }
+    };
+
+    // Google closes the image preview (Esc or its close button) by going
+    // back in history, changing only the hash. Treat that as "preview
+    // closed", independent of the hash format. The grid then reflows
+    // (3 → 5 columns), which can move the selected card off screen; bring it
+    // back into view so the previewed image stays in sight.
+    if (pageType === 'image') {
+      onHistoryTraverse(
+        window,
+        (traverse) => {
+          if (!isHashOnlyTraverse(traverse)) return;
+          enlargedCard = null;
+          const selected = results[currentIndex];
+          if (!selected) return;
+          // Wait for Google's re-layout before measuring.
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() =>
+              scrollIntoViewIfOutsideViewport(selected)
+            )
+          );
+        },
+        { signal }
+      );
+    }
+
     // Add keydown event listener for all Google Search pages
     document.addEventListener(
       'keydown',
@@ -130,6 +231,15 @@ import './style.scss';
         // Overview follow-up, any editable) or composing with an IME.
         if (e.isComposing || isKeyEventFromEditable(e, document)) {
           return;
+        }
+
+        if (pageType === 'image') {
+          const direction = gridDirectionFor(e);
+          if (direction !== null) {
+            e.preventDefault();
+            moveInImageGrid(direction);
+            return;
+          }
         }
 
         if (
@@ -211,13 +321,19 @@ import './style.scss';
           if (pageType === 'image') {
             // First Enter enlarges (opens Google's preview panel); Enter
             // again — or any modifier — opens the source page (issue #72).
-            const { thumbnail, source } =
-              getGoogleImageResultAnchors(currentResult);
+            // Once the panel is closed (Esc or its close button, Google's
+            // own), Enter enlarges again.
+            const { source } = getGoogleImageResultAnchors(currentResult);
             const { ctrlKey, metaKey, shiftKey } = e;
             const hasModifier = ctrlKey || metaKey || shiftKey;
-            if (!hasModifier && enlargedIndex !== currentIndex && thumbnail) {
-              thumbnail.click();
-              enlargedIndex = currentIndex;
+            // Compare cards, not indexes: re-queries can shift positions.
+            const previewShowsCurrent = enlargedCard === currentResult;
+            if (
+              !hasModifier &&
+              !previewShowsCurrent &&
+              openGoogleImagePreview(currentResult)
+            ) {
+              enlargedCard = currentResult;
               return;
             }
             if (!source?.href) return;
@@ -288,7 +404,6 @@ import './style.scss';
         ) {
           // previous page
           e.preventDefault();
-          // TODO: add support for image search
           if (e.ctrlKey || e.metaKey) {
             return;
           }
@@ -407,8 +522,13 @@ import './style.scss';
   // YouTube navigation event listener
   document.addEventListener('yt-navigate-finish', safeInit);
 
-  // popstate (back/forward) event listener
-  window.addEventListener('popstate', safeInit);
+  // Back/forward: re-initialise, except when only the hash changed (e.g.
+  // closing the Google Images preview), so the selection is kept.
+  onHistoryTraverse(window, (traverse) => {
+    const keepState =
+      isHashOnlyTraverse(traverse) && isGoogleImageSearchUrl(traverse.to);
+    if (!keepState) safeInit();
+  });
 
   // Listen for keymap updates from background script
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {

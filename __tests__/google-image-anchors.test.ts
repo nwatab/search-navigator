@@ -2,6 +2,7 @@ import { JSDOM } from 'jsdom';
 import path from 'path';
 import {
   getGoogleImageResultAnchors,
+  openGoogleImagePreview,
   getGoogleSearchResults,
 } from '../src/services';
 
@@ -31,5 +32,38 @@ describe('get Google image result anchors', () => {
       return thumbnail === null || source === null;
     });
     expect(missing.length).toBe(0);
+  });
+});
+
+describe('openGoogleImagePreview', () => {
+  it('clicks the [jsaction] element inside the thumbnail anchor', () => {
+    const dom = new JSDOM(
+      `<div id="card"><a><div jsaction="x" id="inner"></div></a><a href="https://example.com/">src</a></div>`
+    );
+    const doc = dom.window.document;
+    const clicked: string[] = [];
+    doc.addEventListener('click', (e) =>
+      clicked.push((e.target as Element).id || (e.target as Element).tagName)
+    );
+    expect(openGoogleImagePreview(doc.getElementById('card')!)).toBe(true);
+    expect(clicked).toEqual(['inner']);
+  });
+
+  it('returns false when the card has no thumbnail anchor', () => {
+    const dom = new JSDOM(
+      `<div id="card"><a href="https://example.com/">src</a></div>`
+    );
+    expect(
+      openGoogleImagePreview(dom.window.document.getElementById('card')!)
+    ).toBe(false);
+  });
+
+  it('returns false for a card that is no longer in the document', () => {
+    const dom = new JSDOM(
+      `<div id="card"><a><div jsaction="x"></div></a></div>`
+    );
+    const card = dom.window.document.getElementById('card')!;
+    card.remove();
+    expect(openGoogleImagePreview(card)).toBe(false);
   });
 });

@@ -1,15 +1,22 @@
 import { waitForSelector } from './dom-utils';
 
+/** Hidden via inline display:none or aria-hidden="true". */
+const isHidden = (el: Element): boolean =>
+  /\bdisplay\s*:\s*none\b/.test(el.getAttribute('style') || '') ||
+  el.getAttribute('aria-hidden') === 'true';
+
+/** Whether `el` or an ancestor up to (excluding) `root` is hidden, using the
+ * same rules as getVisibleElements. */
+const isHiddenWithin = (el: Element, root: Element): boolean =>
+  el !== root &&
+  (isHidden(el) ||
+    (el.parentElement !== null && isHiddenWithin(el.parentElement, root)));
+
 /**
  * Return an array of visible children (not display:none, not aria-hidden="true").
  */
 const getVisibleElements = (el: Element): Element[] =>
-  Array.from(el.children).filter((child): child is Element => {
-    const style = child.getAttribute('style') || '';
-    const isHiddenStyle = /\bdisplay\s*:\s*none\b/.test(style);
-    const isAriaHidden = child.getAttribute('aria-hidden') === 'true';
-    return !isHiddenStyle && !isAriaHidden;
-  });
+  Array.from(el.children).filter((child) => !isHidden(child));
 
 const collectSingleHeadingsForGoogle = (
   searchRootEl: Element,
@@ -27,6 +34,18 @@ const collectSingleHeadingsForGoogle = (
     return collectSingleHeadingsForGoogle(el, tabType); // dig deeper
   });
 };
+
+/**
+ * Image result cards in Google's current image grid. Each card is a
+ * `div[data-lpage]` and no longer contains an <h3> (observed in Chrome on
+ * 2026-11-30: 100 cards, 0 <h3> under #rso).
+ */
+const collectGoogleImageCards = (root: Element): HTMLDivElement[] =>
+  Array.from(root.querySelectorAll<HTMLDivElement>('div[data-lpage]')).filter(
+    (card) =>
+      card.parentElement?.closest('[data-lpage]') == null &&
+      !isHiddenWithin(card, root)
+  );
 
 export type GoogleSearchTabType =
   | 'all'
@@ -77,6 +96,17 @@ export const getGoogleSearchResults = (
     throw new Error('No search root found in the document.');
   }
 
+  if (tabType === 'image') {
+    // Infinite scroll appends image cards inside #botstuff too (observed in
+    // Chrome on 2026-11-30: 100 cards in #rso, 199 more in #botstuff). Only
+    // cards are taken from there: its <h3>s are not images.
+    const cardRoots = [...roots, doc.getElementById('botstuff')].filter(
+      (el): el is HTMLElement => el !== null
+    );
+    const cards = cardRoots.flatMap(collectGoogleImageCards);
+    if (cards.length > 0) return cards;
+    // Older image layout: cards were found by their <h3> titles.
+  }
   return roots.flatMap((root) => collectSingleHeadingsForGoogle(root, tabType));
 };
 

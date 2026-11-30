@@ -5,6 +5,14 @@ This project adheres to [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1
 
 ## [Unreleased]
 
+### Fixed
+
+- Google Images: j/k and Enter work again. Google's current image grid no longer puts a heading (`<h3>`) in each card, so no results were found and j/k did nothing. Clicking a card's link also no longer opens the preview, so Enter did not enlarge. Cards are now found by `div[data-lpage]`, and Enter clicks the element Google listens on (both observed in Chrome on 2026-11-30).
+
+### Changed
+
+- Google Images: navigation follows the masonry grid. j/k move down/up within the column, and h/l (and ←/→) move to the vertically closest image in the left/right column. Image search has no pages, so h/l used to do nothing there. While the preview is open, it follows the selection. Esc (Google's own) closes the preview, after which Enter enlarges again.
+
 ## [1.12.1] - 2026-09-25
 
 ### Fixed
