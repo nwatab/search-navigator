@@ -159,3 +159,27 @@ test('closing the preview (history back, as Google does on Esc) keeps the select
   await expect(highlighted).toHaveCount(1);
   expect((await highlightedBox(page)).docid).toBe(selected);
 });
+
+test('closing the preview scrolls the selected card back into view', async ({
+  page,
+}) => {
+  await page.goto(GOOGLE_IMAGE_URL);
+  const highlighted = page.locator(HIGHLIGHT_SELECTOR);
+  await expect(highlighted).toHaveCount(1);
+  await page.keyboard.press('l');
+
+  // Stand in for the reflow when the preview closes: the selected card ends
+  // up outside the viewport. Disable the browser's own scroll restoration on
+  // history back, which would otherwise mask the behaviour under test.
+  await page.evaluate(() => {
+    history.scrollRestoration = 'manual';
+    history.pushState(null, '', '#sv=x');
+  });
+  await page.evaluate(() =>
+    window.scrollTo(0, document.documentElement.scrollHeight)
+  );
+  await expect(highlighted).not.toBeInViewport();
+
+  await page.evaluate(() => history.back());
+  await expect(highlighted).toBeInViewport();
+});

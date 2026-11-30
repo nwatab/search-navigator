@@ -24,6 +24,7 @@ import {
   RATE_PROMPT_TOAST_ID,
   RATE_URL,
   saveRatingState,
+  scrollIntoViewIfOutsideViewport,
   shouldShowRatePrompt,
   simulateYouTubeHover,
   togglePeopleAlsoAskAccordion,
@@ -185,6 +186,27 @@ import './style.scss';
         enlargedIndex = currentIndex;
       }
     };
+
+    // Google closes the image preview by going back in history (Esc). The
+    // grid then reflows (3 → 5 columns), which can move the selected card off
+    // screen; bring it back into view so the previewed image stays in sight.
+    if (pageType === 'image') {
+      window.addEventListener(
+        'popstate',
+        () => {
+          if (isGoogleImagePreviewOpen(window.location)) return;
+          const selected = results[currentIndex];
+          if (!selected) return;
+          // Wait for Google's re-layout before measuring.
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() =>
+              scrollIntoViewIfOutsideViewport(selected)
+            )
+          );
+        },
+        { signal }
+      );
+    }
 
     // Add keydown event listener for all Google Search pages
     document.addEventListener(
