@@ -1,4 +1,8 @@
-import { highlight, unhighlight } from '../src/services/element-highlighting';
+import {
+  clearAllHighlights,
+  highlight,
+  unhighlight,
+} from '../src/services/element-highlighting';
 import { scrollIntoViewIfOutsideViewport } from '../src/services/dom-utils';
 
 // Mock only the viewport-dependent scrolling; jsdom has no layout, so the
@@ -115,5 +119,20 @@ describe('unhighlight', () => {
   it('should throw an error for invalid index', () => {
     expect(() => unhighlight(results, -1)).toThrow('Invalid index');
     expect(() => unhighlight(results, 3)).toThrow('Invalid index');
+  });
+});
+
+describe('clearAllHighlights', () => {
+  it('removes both theme highlights from every element', () => {
+    document.body.innerHTML = `
+      <div id="a" class="sn-selected-dark x"></div>
+      <div id="b" class="sn-selected-light"></div>
+      <div id="c" class="y"></div>`;
+    clearAllHighlights(document);
+    expect(
+      document.querySelectorAll('.sn-selected-dark, .sn-selected-light')
+    ).toHaveLength(0);
+    expect(document.getElementById('a')!.className).toBe('x');
+    expect(document.getElementById('c')!.className).toBe('y');
   });
 });

@@ -71,6 +71,15 @@ export const isGoogleImageSearchUrl = (href: string): boolean => {
   );
 };
 
+/**
+ * The search query of the current page: `q` on Google, `search_query` on
+ * YouTube. Null when there is none.
+ */
+export const getSearchQuery = (search: string): string | null => {
+  const params = new URLSearchParams(search);
+  return params.get('q') ?? params.get('search_query');
+};
+
 export const getPageType = (location: Location): PageType => {
   const url = new URL(location.href);
 

@@ -7,11 +7,13 @@ import type { GridDirection, PageType } from './services';
 import {
   createRatePromptToast,
   defaultRatingState,
+  clearAllHighlights,
   detectTheme,
   findGridNeighbor,
   getGoogleImageResultAnchors,
   getPageType,
   getRatingState,
+  getSearchQuery,
   getSearchResults,
   highlight,
   incrementOpens,
@@ -83,6 +85,10 @@ import './style.scss';
     keydownAbortController?.abort();
     keydownAbortController = new AbortController();
     const { signal } = keydownAbortController;
+
+    // A previous run may have left a highlight behind: YouTube keeps or
+    // recycles result elements across SPA navigations.
+    clearAllHighlights(document);
 
     let currentIndex: number = 0;
     // Image card whose preview panel the extension opened (null once closed);
@@ -432,8 +438,7 @@ import './style.scss';
             return;
           }
           if (pageType !== 'image') {
-            const searchParams = new URLSearchParams(window.location.search);
-            const query = searchParams.get('q');
+            const query = getSearchQuery(window.location.search);
 
             if (query) {
               // Construct image search URL
@@ -445,8 +450,7 @@ import './style.scss';
           // switch to all search
           e.preventDefault();
           if (pageType !== 'all') {
-            const searchParams = new URLSearchParams(window.location.search);
-            const query = searchParams.get('q');
+            const query = getSearchQuery(window.location.search);
             if (!query) {
               window.location.href = 'https://www.google.com';
             } else {
@@ -458,8 +462,7 @@ import './style.scss';
           // switch to videos tab
           e.preventDefault();
           if (pageType !== 'videos') {
-            const searchParams = new URLSearchParams(window.location.search);
-            const query = searchParams.get('q');
+            const query = getSearchQuery(window.location.search);
             if (query) {
               const videosUrl = `https://www.google.com/search?tbm=vid&q=${encodeURIComponent(query)}`;
               window.location.href = videosUrl;
@@ -469,8 +472,7 @@ import './style.scss';
           // switch to shopping tab
           e.preventDefault();
           if (pageType !== 'shopping') {
-            const searchParams = new URLSearchParams(window.location.search);
-            const query = searchParams.get('q');
+            const query = getSearchQuery(window.location.search);
             if (query) {
               const shoppingUrl = `https://www.google.com/search?tbm=shop&q=${encodeURIComponent(query)}`;
               window.location.href = shoppingUrl;
@@ -480,8 +482,7 @@ import './style.scss';
           // switch to news tab
           e.preventDefault();
           if (pageType !== 'news') {
-            const searchParams = new URLSearchParams(window.location.search);
-            const query = searchParams.get('q');
+            const query = getSearchQuery(window.location.search);
             if (query) {
               const newsUrl = `https://www.google.com/search?tbm=nws&q=${encodeURIComponent(query)}`;
               window.location.href = newsUrl;
@@ -490,8 +491,7 @@ import './style.scss';
         } else if (keymapManager.isKeyMatch(e, 'switch_to_map')) {
           // switch to map tab
           e.preventDefault();
-          const searchParams = new URLSearchParams(window.location.search);
-          const query = searchParams.get('q');
+          const query = getSearchQuery(window.location.search);
           if (query) {
             const mapUrl = `https://www.google.com/maps/search/${encodeURIComponent(query)}`;
             window.location.href = mapUrl;
@@ -499,8 +499,8 @@ import './style.scss';
         } else if (keymapManager.isKeyMatch(e, 'switch_to_youtube')) {
           // switch to YouTube
           e.preventDefault();
-          const searchParams = new URLSearchParams(window.location.search);
-          const query = searchParams.get('q');
+          if (pageType === 'youtube-search-result') return;
+          const query = getSearchQuery(window.location.search);
           if (query) {
             const youtubeUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
             window.location.href = youtubeUrl;
