@@ -5,13 +5,25 @@ This project adheres to [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-11-30
+
 ### Fixed
 
-- Google Images: j/k and Enter work again. Google's current image grid no longer puts a heading (`<h3>`) in each card, so no results were found and j/k did nothing. Clicking a card's link also no longer opens the preview, so Enter did not enlarge. Cards are now found by `div[data-lpage]`, and Enter clicks the element Google listens on (both observed in Chrome on 2026-11-30).
+- Google Images: j/k and Enter work again. Google's current image grid no longer puts a heading (`<h3>`) in each card, so no results were found and j/k did nothing. Clicking a card's link also no longer opens the preview, so Enter did not enlarge. Cards are now found by `div[data-lpage]`, and Enter clicks the element Google listens on (both observed in Chrome on 2026-11-30). Images loaded by infinite scroll are reachable too (#115).
+- YouTube: shortcuts now work after searching from inside YouTube (the home page or a video page). The extension used to load only on pages opened directly at `/results` (#116).
+- YouTube: no second highlight left behind after going back from a video (#116).
+- YouTube: `a` searches Google for the YouTube query instead of opening the google.com home page, and `i`/`v`/`s`/`n`/`m` work there too (#116).
+- A shortcut set to the `+` key is no longer saved as disabled (#117).
+- With Caps Lock on, letter shortcuts (j/k/h/l, …) keep working (#117).
+- Saving shortcuts no longer re-writes them to sync storage from every open tab. That spent the sync write quota and could leave a tab on its old shortcuts (#117).
+- Enter activates a link or button you moved to with Tab, instead of opening the highlighted result (#118).
+- The rating prompt can no longer reappear when an older tab saves its counter after another tab showed the prompt (#119).
+- On a Google search page without the usual results container, tab-switch keys still work (#120).
 
 ### Changed
 
-- Google Images: navigation follows the masonry grid. j/k move down/up within the column, and h/l (and ←/→) move to the vertically closest image in the left/right column. Image search has no pages, so h/l used to do nothing there. While the preview is open, it follows the selection. Esc (Google's own) closes the preview, after which Enter enlarges again.
+- Google Images: navigation follows the masonry grid. j/k move down/up within the column, and h/l (and ←/→) move to the vertically closest image in the left/right column. Image search has no pages, so h/l used to do nothing there. While the preview is open, it follows the selection. Esc or the close button (Google's own) closes the preview, after which Enter enlarges again and the previewed image is scrolled back into view (#115).
+- The content script now loads on all `www.youtube.com` pages, so it is present when YouTube navigates to search results without a page load. Outside search results it stays inert, and YouTube's own keys (e.g. on video pages) are untouched (#116).
 
 ## [1.12.1] - 2026-09-25
 
