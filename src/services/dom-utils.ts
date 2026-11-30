@@ -48,3 +48,16 @@ export function waitForSelector(
     }, timeout);
   });
 }
+
+/**
+ * Whether a keydown originated in an editable field.
+ *
+ * Checks the event target rather than `document.activeElement`: Google AI
+ * Mode's "Ask anything" textarea blurs itself in its own Enter handler, so
+ * by the time the event bubbles to `document`, activeElement is already
+ * <body> while target is still the textarea (observed in Chrome, 2026-11-30).
+ */
+export const isEditableTarget = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) ||
+    target.isContentEditable === true);

@@ -1,5 +1,6 @@
 import {
   addClass,
+  isEditableTarget,
   removeClass,
   scrollIntoViewIfOutsideViewport,
 } from '../src/services/dom-utils';
@@ -99,5 +100,39 @@ describe('scrollIntoViewIfOutsideViewport', () => {
 
     expect(mockScrollIntoView).not.toHaveBeenCalled();
     expect(result).toBe(element);
+  });
+});
+
+describe('isEditableTarget', () => {
+  it.each(['input', 'textarea', 'select'])('is true for <%s>', (tag) => {
+    expect(isEditableTarget(document.createElement(tag))).toBe(true);
+  });
+
+  it('is false for non-editable elements and null', () => {
+    expect(isEditableTarget(document.createElement('div'))).toBe(false);
+    expect(isEditableTarget(document.createElement('a'))).toBe(false);
+    expect(isEditableTarget(null)).toBe(false);
+  });
+
+  // Regression: Google AI Mode blurs its textarea in its own Enter handler,
+  // so document.activeElement is <body> by the time the event bubbles up.
+  it('detects a textarea that lost focus before the event reached document', () => {
+    document.body.innerHTML = '<textarea></textarea>';
+    const textarea = document.querySelector('textarea')!;
+    textarea.addEventListener('keydown', () => textarea.blur());
+    textarea.focus();
+
+    const seen: boolean[] = [];
+    const listener = (e: Event) => {
+      seen.push(isEditableTarget(e.target));
+      expect(document.activeElement).toBe(document.body);
+    };
+    document.addEventListener('keydown', listener);
+    textarea.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+    );
+    document.removeEventListener('keydown', listener);
+
+    expect(seen).toEqual([true]);
   });
 });

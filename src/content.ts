@@ -13,6 +13,7 @@ import {
   getRatingState,
   getSearchResults,
   highlight,
+  isEditableTarget,
   incrementOpens,
   markDismissed,
   markRated,
@@ -125,11 +126,7 @@ import './style.scss';
     document.addEventListener(
       'keydown',
       (e: KeyboardEvent) => {
-        if (
-          ['INPUT', 'TEXTAREA'].includes(
-            (document.activeElement && document.activeElement.tagName) || ''
-          )
-        ) {
+        if (isEditableTarget(e.target)) {
           return;
         }
 
