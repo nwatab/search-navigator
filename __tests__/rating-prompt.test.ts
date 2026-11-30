@@ -6,7 +6,8 @@ import {
   markDismissed,
   markRated,
   RATE_PROMPT_OPENS_THRESHOLD,
-  saveRatingState,
+  saveRatingOpens,
+  saveRatingStatus,
   shouldShowRatePrompt,
   type RatingState,
 } from '../src/services/rating-prompt';
@@ -91,7 +92,7 @@ describe('rating-prompt storage adapters', () => {
     );
   });
 
-  it('merges stored state over the defaults', async () => {
+  it('reads the legacy combined key (installs up to 1.12.x)', async () => {
     mockStorage.get.mockResolvedValue({ rating_state: { opens: 7 } });
     await expect(getRatingState(mockStorage)).resolves.toEqual({
       opens: 7,
@@ -99,10 +100,53 @@ describe('rating-prompt storage adapters', () => {
     });
   });
 
-  it('persists under the rating_state key', async () => {
+  it('prefers the separate keys over the legacy one', async () => {
+    mockStorage.get.mockResolvedValue({
+      rating_opens: 12,
+      rating_status: 'dismissed',
+      rating_state: { opens: 3, status: 'pending' },
+    });
+    await expect(getRatingState(mockStorage)).resolves.toEqual({
+      opens: 12,
+      status: 'dismissed',
+    });
+  });
+
+  it('a stale tab saving its counter cannot undo a shown prompt', async () => {
+    // A minimal in-memory chrome.storage.sync.
+    const data: Record<string, unknown> = {};
+    const storage: ChromeStorage = {
+      get: async (keys) =>
+        Object.fromEntries(
+          (Array.isArray(keys) ? keys : [keys as string])
+            .filter((k) => k in data)
+            .map((k) => [k, data[k]])
+        ) as never,
+      set: async (items) => {
+        Object.assign(data, items);
+      },
+      remove: async () => {},
+      clear: async () => {},
+    };
+    // Tab A reaches the threshold and shows the prompt.
+    await saveRatingOpens(storage, 15);
+    await saveRatingStatus(storage, 'dismissed');
+    // Tab B, loaded earlier at 10 opens, records one more open.
+    await saveRatingOpens(storage, 11);
+
+    await expect(getRatingState(storage)).resolves.toEqual({
+      opens: 11,
+      status: 'dismissed',
+    });
+  });
+
+  it('persists the counter and the status under separate keys', async () => {
     mockStorage.set.mockResolvedValue();
-    const state: RatingState = { opens: 2, status: 'pending' };
-    await saveRatingState(mockStorage, state);
-    expect(mockStorage.set).toHaveBeenCalledWith({ rating_state: state });
+    await saveRatingOpens(mockStorage, 2);
+    await saveRatingStatus(mockStorage, 'rated');
+    expect(mockStorage.set).toHaveBeenNthCalledWith(1, { rating_opens: 2 });
+    expect(mockStorage.set).toHaveBeenNthCalledWith(2, {
+      rating_status: 'rated',
+    });
   });
 });
